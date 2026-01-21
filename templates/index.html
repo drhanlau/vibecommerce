@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VibeCommerce</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f5f5f5;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #1a1a2e;
+            color: white;
+            padding: 1.5rem 2rem;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 4rem;
+            color: #666;
+            font-size: 1.2rem;
+        }
+
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 2rem;
+        }
+
+        .product-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .product-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .product-image {
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 3rem;
+        }
+
+        .product-info {
+            padding: 1.5rem;
+        }
+
+        .product-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 0.5rem;
+        }
+
+        .product-description {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            line-height: 1.5;
+        }
+
+        .product-price {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+
+        .product-meta {
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .add-to-cart {
+            width: 100%;
+            padding: 0.8rem;
+            margin-top: 1rem;
+            background: #1a1a2e;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background 0.2s;
+        }
+
+        .add-to-cart:hover {
+            background: #2d2d4a;
+        }
+
+        .error {
+            text-align: center;
+            padding: 2rem;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>VIBECOMMERCE</h1>
+        </header>
+
+        <div class="container">
+            {% raw %}
+            <div v-if="loading" class="loading">
+                Loading products...
+            </div>
+
+            <div v-else-if="error" class="error">
+                {{ error }}
+            </div>
+
+            <div v-else class="products-grid">
+                <div v-for="(product, index) in products" :key="index" class="product-card">
+                    <div class="product-image">
+                        📦
+                    </div>
+                    <div class="product-info">
+                        <h2 class="product-name">{{ getProductName(product) }}</h2>
+                        <p class="product-description">{{ getProductDescription(product) }}</p>
+                        <div class="product-price">{{ formatPrice(getProductPrice(product)) }}</div>
+                        <div v-if="getProductMeta(product)" class="product-meta">
+                            {{ getProductMeta(product) }}
+                        </div>
+                        <button class="add-to-cart">Add to Cart</button>
+                    </div>
+                </div>
+            </div>
+            {% endraw %}
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    products: [],
+                    loading: true,
+                    error: null
+                };
+            },
+            methods: {
+                async fetchProducts() {
+                    try {
+                        const response = await fetch('/api/products');
+                        if (!response.ok) throw new Error('Failed to fetch products');
+                        this.products = await response.json();
+                    } catch (err) {
+                        this.error = err.message;
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                getProductName(product) {
+                    return product.name || product.Name || product.title || product.Title ||
+                           product.product || product.Product || Object.values(product)[0] || 'Unnamed Product';
+                },
+                getProductDescription(product) {
+                    return product.description || product.Description || product.desc ||
+                           product.details || product.Details || '';
+                },
+                getProductPrice(product) {
+                    return product.price || product.Price || product.cost || product.Cost || 0;
+                },
+                getProductMeta(product) {
+                    const meta = [];
+                    if (product.category || product.Category) meta.push(product.category || product.Category);
+                    if (product.stock || product.Stock) meta.push(`Stock: ${product.stock || product.Stock}`);
+                    if (product.sku || product.SKU) meta.push(`SKU: ${product.sku || product.SKU}`);
+                    return meta.join(' • ');
+                },
+                formatPrice(price) {
+                    if (typeof price === 'number') {
+                        return `$${price.toFixed(2)}`;
+                    }
+                    if (typeof price === 'string' && price.match(/^\d/)) {
+                        return `$${parseFloat(price).toFixed(2)}`;
+                    }
+                    return price || '$0.00';
+                }
+            },
+            mounted() {
+                this.fetchProducts();
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
